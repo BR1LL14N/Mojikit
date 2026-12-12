@@ -1,0 +1,14 @@
+.superpowers/
+.venv/
+vendor/
+dist/
+*.egg-info/
+**/build/
+**/state/deploy_manifest.json
+**/state/snapshots/
+**/state/staging/
+**/game.local.json
+games/*/
+!games/.gitkeep
+__pycache__/
+*.pyc
