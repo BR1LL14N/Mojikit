@@ -31,7 +31,7 @@ def normalize_schema_name(schema: str) -> str:
 
 
 def detect_tsv_schema(path: str | Path) -> str:
-    """Detect whether a TSV file uses canonical or Potion Craft legacy headers."""
+    """Detect whether a TSV file uses canonical or legacy 4-column (key/category/en/id) headers."""
     text, _ = read_text_smart(path)
     first_line = text.splitlines()[0] if text.splitlines() else ""
     cols = tuple(first_line.split("\t"))
@@ -56,7 +56,7 @@ def _parse_header(cols: list[str]) -> tuple[str, list[str]]:
 
 
 def read_master_tsv(path: str | Path) -> list[dict[str, Any]]:
-    """Read canonical or Potion Craft TSV into normalized record dicts."""
+    """Read canonical or legacy 4-column TSV into normalized record dicts."""
     text, _ = read_text_smart(path)
     lines = text.splitlines()
     if not lines:

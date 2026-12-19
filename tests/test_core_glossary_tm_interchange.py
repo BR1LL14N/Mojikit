@@ -63,7 +63,7 @@ class TestGlossaryQAAndBuildGuards(unittest.TestCase):
                         "ui_terms": {
                             "New Game": "Permainan Baru",
                         },
-                        "do_not_translate": ["PotionCraft"],
+                        "do_not_translate": ["MyStudioBrand"],
                     }
                 ),
                 encoding="utf-8",
@@ -71,13 +71,13 @@ class TestGlossaryQAAndBuildGuards(unittest.TestCase):
             rules = load_glossary_rules(gpath)
             self.assertNotIn("_example_term", rules["term_map"])
             self.assertEqual(rules["term_map"]["Philosopher's Stone"], "Batu Filsuf")
-            self.assertIn("PotionCraft", rules["do_not_translate"])
+            self.assertIn("MyStudioBrand", rules["do_not_translate"])
 
             # Clean translation matches glossary and DNT
             errs, warns = check_glossary_consistency(
                 "k1",
-                "Find the Philosopher's Stone in PotionCraft.",
-                "Temukan Batu Filsuf di PotionCraft.",
+                "Find the Philosopher's Stone in MyStudioBrand.",
+                "Temukan Batu Filsuf di MyStudioBrand.",
                 rules,
                 strict=False,
             )
@@ -107,12 +107,12 @@ class TestGlossaryQAAndBuildGuards(unittest.TestCase):
             # Dropped do_not_translate token
             errs_dnt, warns_dnt = check_glossary_consistency(
                 "k3",
-                "Welcome to PotionCraft!",
+                "Welcome to MyStudioBrand!",
                 "Selamat datang di Toko Ramuan!",
                 rules,
                 strict=True,
             )
-            self.assertTrue(any("PotionCraft" in e for e in errs_dnt))
+            self.assertTrue(any("MyStudioBrand" in e for e in errs_dnt))
             self.assertEqual(warns_dnt, [])
 
     def test_validate_tsv_file_runs_glossary_and_line_width(self):

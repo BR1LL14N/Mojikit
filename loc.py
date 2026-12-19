@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Universal CLI entrypoint for the Game Localization Research workspace."""
+"""Universal CLI entrypoint for the Mojikit localization framework."""
 
 from __future__ import annotations
 
@@ -25,6 +25,14 @@ from core.interchange import (
     export_xliff_from_tsv,
     import_po_to_tsv,
     import_xliff_to_tsv,
+)
+from core.patcher import (
+    create_patch_package,
+    inspect_patch_package,
+    install_patch_package,
+    list_installed_patches,
+    uninstall_installed_patch,
+    verify_installed_patch,
 )
 from core.planner import TIERS, estimate_workload, load_tier_keywords
 from core.qa import load_protected_speakers, validate_tsv_file
@@ -356,6 +364,68 @@ def build_parser() -> argparse.ArgumentParser:
     imp_xlf_parser.add_argument("slug", help="Project slug under games/<slug>/ (or project directory).")
     imp_xlf_parser.add_argument("--in", dest="input_file", required=True, help="Input .xliff file path.")
     imp_xlf_parser.add_argument("--out", help="Override output TSV path (defaults to target TSV).")
+
+    pe_parser = subparsers.add_parser(
+        "patch-export",
+        help="Export a localized project into a portable .mjkpatch ZIP package.",
+        description="Package translation data (rebuild mode) or built overlays into a portable .mjkpatch file.",
+    )
+    pe_parser.add_argument("slug", help="Project slug under games/<slug>/ (or project directory).")
+    pe_parser.add_argument("--out", help="Output .mjkpatch path (defaults to games/<slug>/dist/<slug>-<locale>-<ver>.mjkpatch).")
+    pe_parser.add_argument(
+        "--mode",
+        choices=("rebuild", "overlay"),
+        default="rebuild",
+        help="Package mode: 'rebuild' (legal/portable translation data, default) or 'overlay' (pre-built files).",
+    )
+    pe_parser.add_argument("--game-dir", help="Override target game directory for base SHA-256 hashes or overlay build.")
+    pe_parser.add_argument("--partial", action="store_true", help="Mark package as partial-safe (allow empty targets).")
+    pe_parser.add_argument("--patch-version", default="1.0.0", help="Semantic patch version string (default: 1.0.0).")
+    pe_parser.add_argument("--author", default="", help="Optional translator/author credit recorded in manifest.")
+    pe_parser.add_argument("--notes", default="", help="Optional release notes recorded in manifest.")
+    pe_parser.add_argument(
+        "--no-base-hashes",
+        action="store_true",
+        help="Skip recording original base file SHA-256 fingerprints in manifest.",
+    )
+
+    pi_parser = subparsers.add_parser(
+        "patch-inspect",
+        help="Validate and display metadata from a .mjkpatch archive.",
+    )
+    pi_parser.add_argument("patch_file", help="Path to the .mjkpatch (or .zip) archive.")
+
+    pinst_parser = subparsers.add_parser(
+        "patch-install",
+        help="Install a .mjkpatch archive transactionally into a target game directory.",
+    )
+    pinst_parser.add_argument("patch_file", help="Path to the .mjkpatch archive.")
+    pinst_parser.add_argument("--game-dir", required=True, help="Target game installation directory.")
+    pinst_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Proceed even if base game file SHA-256 fingerprints do not match.",
+    )
+
+    pver_parser = subparsers.add_parser(
+        "patch-verify",
+        help="Verify SHA-256 integrity of an installed .mjkpatch in a game directory.",
+    )
+    pver_parser.add_argument("game_dir", help="Target game installation directory.")
+    pver_parser.add_argument("patch_id", help="Installed patch package_key or patch_id (see patch-list).")
+
+    pun_parser = subparsers.add_parser(
+        "patch-uninstall",
+        help="Restore original .bak backups and uninstall a .mjkpatch from a game directory.",
+    )
+    pun_parser.add_argument("game_dir", help="Target game installation directory.")
+    pun_parser.add_argument("patch_id", help="Installed patch package_key or patch_id (see patch-list).")
+
+    plist_parser = subparsers.add_parser(
+        "patch-list",
+        help="List all Mojikit patches currently installed in a game directory.",
+    )
+    plist_parser.add_argument("game_dir", help="Target game installation directory.")
 
     return parser
 
@@ -1056,6 +1126,118 @@ def _cmd_import_xliff(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_patch_export(args: argparse.Namespace) -> int:
+    try:
+        games_root = _get_games_root_arg(args)
+        paths = find_project_paths(args.slug, games_root=games_root)
+        cfg = paths["config"]
+        slug = str(cfg.get("slug") or paths["game_dir"].name)
+        locale = str(cfg.get("target_locale") or "id").strip().lower() or "id"
+        if args.out:
+            out_path = Path(args.out).resolve()
+        else:
+            out_path = (paths["game_dir"] / "dist" / f"{slug}-{locale}-{args.patch_version}.mjkpatch").resolve()
+        manifest = create_patch_package(
+            args.slug,
+            out_path,
+            mode=args.mode,
+            game_dir=args.game_dir,
+            games_root=games_root,
+            partial=args.partial,
+            patch_version=args.patch_version,
+            author=args.author,
+            notes=args.notes,
+            include_base_hashes=not args.no_base_hashes,
+        )
+    except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, ValueError, RuntimeError, OSError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"Exported .mjkpatch -> {out_path} "
+        f"(id={manifest['patch_id']}, mode={manifest['mode']}, "
+        f"files={len(manifest['files'])}, base_hashes={len(manifest['base_fingerprints'])})"
+    )
+    for warn in manifest.get("warnings", []):
+        print(f"  Warning: {warn}")
+    return 0
+
+
+def _cmd_patch_inspect(args: argparse.Namespace) -> int:
+    try:
+        manifest = inspect_patch_package(args.patch_file)
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(manifest, indent=2, ensure_ascii=False))
+    return 0
+
+
+def _cmd_patch_install(args: argparse.Namespace) -> int:
+    try:
+        res = install_patch_package(args.patch_file, args.game_dir, force=args.force)
+    except (
+        FileNotFoundError,
+        NotADirectoryError,
+        json.JSONDecodeError,
+        ValueError,
+        NotImplementedError,
+        RuntimeError,
+        OSError,
+    ) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"Installed patch {res['patch_id']} ({res['package_key']}, mode={res['mode']}) -> {Path(args.game_dir).resolve()}"
+    )
+    print(f"  Files deployed : {res['file_count']}")
+    print(f"  Manifest       : {res['manifest_path']}")
+    if res["forced"]:
+        print("  Warning        : Installed with --force despite base version mismatch.")
+    return 0
+
+
+def _cmd_patch_verify(args: argparse.Namespace) -> int:
+    ok, details = verify_installed_patch(args.game_dir, args.patch_id)
+    label = "VERIFY OK" if ok else "VERIFY FAILED"
+    print(f"{label} ({args.patch_id}):")
+    for line in details:
+        print(f"  {line}")
+    return 0 if ok else 1
+
+
+def _cmd_patch_uninstall(args: argparse.Namespace) -> int:
+    try:
+        actions = uninstall_installed_patch(args.game_dir, args.patch_id)
+    except (FileNotFoundError, NotADirectoryError, json.JSONDecodeError, ValueError, OSError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    print(f"UNINSTALL OK ({args.patch_id}) -> {Path(args.game_dir).resolve()}:")
+    for act in actions:
+        print(f"  {act}")
+    return 0
+
+
+def _cmd_patch_list(args: argparse.Namespace) -> int:
+    try:
+        patches = list_installed_patches(args.game_dir)
+    except (NotADirectoryError, OSError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if not patches:
+        print(f"No Mojikit patches installed in {Path(args.game_dir).resolve()}")
+        return 0
+
+    for p in patches:
+        print(
+            f"- {p['package_key']} (id={p['patch_id']}, v{p['patch_version']}, "
+            f"engine={p['engine']}, locale={p['target_locale']}, mode={p['mode']}, files={p['file_count']})"
+        )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint."""
     parser = build_parser()
@@ -1085,6 +1267,12 @@ def main(argv: list[str] | None = None) -> int:
         "import-po": _cmd_import_po,
         "export-xliff": _cmd_export_xliff,
         "import-xliff": _cmd_import_xliff,
+        "patch-export": _cmd_patch_export,
+        "patch-inspect": _cmd_patch_inspect,
+        "patch-install": _cmd_patch_install,
+        "patch-verify": _cmd_patch_verify,
+        "patch-uninstall": _cmd_patch_uninstall,
+        "patch-list": _cmd_patch_list,
     }
     return handlers[args.command](args)
 

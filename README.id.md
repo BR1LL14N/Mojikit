@@ -16,6 +16,7 @@
 - **QA Tag Multi-Engine, Glosarium & Audit Font**: Memeriksa keutuhan tag (`{0}`, `%s`, `[b]`, `\N[1]`, `$d`), keseimbangan tanda kutip VN, kunci nama karakter (`qa.protected_speakers`), konsistensi istilah glosarium (`core/glossary.py`), batas lebar baris (`--max-line-chars`), serta kelengkapan glyph TTF sebelum `build` (`--check-fonts`, `--strict-fonts`).
 - **Translation Memory (TM), Sinkronisasi Update & Format CAT**: Ekspor/terapkan TM JSON lintas game (`tm-export`, `tm-apply`), sinkronkan terjemahan lama saat game mendapat update (`sync-master`), serta ekspor/impor Gettext `.po` & XLIFF 1.2 (`export-po`/`import-po`, `export-xliff`/`import-xliff`).
 - **Ekosistem Plugin (`game_loc.adapters`)**: Adapter engine tambahan bisa didaftarkan dari paket Python eksternal via entry points tanpa mengubah kode inti repo.
+- **Paket Patch Portabel (`.mjkpatch`) & GUI Installer**: Ekspor hasil terjemahan menjadi satu file `.mjkpatch` (ZIP) yang aman dibagikan ke PC lain (cek kecocokan SHA-256 versi game, backup `.bak` idempoten, uninstall bersih) lewat CLI maupun GUI Tkinter ringan (`mojikit-installer` / opsional `MojikitInstaller.exe`).
 - **Deployment Transaksional + Rollback**: Membuat backup `.bak` dan manifest SHA-256 (`state/deploy_manifest.json`) sehingga dapat diverifikasi (`verify`) dan dilepas bersih (`uninstall`).
 
 ## Engine yang Didukung
@@ -64,6 +65,18 @@ python -B loc.py build my-game --partial --check-fonts --strict-glossary
 python -B loc.py deploy my-game
 python -B loc.py verify my-game
 python -B loc.py uninstall my-game
+
+# 6. Ekspor patch portabel (.mjkpatch) & pasang lewat CLI atau GUI Installer
+python -B loc.py patch-export my-game --patch-version 1.0.0
+python -B loc.py patch-install my-game-id-1.0.0.mjkpatch --game-dir "C:\Games\MyGame"
+python -B -m gui.installer
+```
+
+*(Opsional)* Buat satu file `MojikitInstaller.exe` reusable untuk Windows:
+
+```bash
+pip install -e ".[packager]"
+python scripts/build_installer_exe.py
 ```
 
 ## Menjalankan Test Suite

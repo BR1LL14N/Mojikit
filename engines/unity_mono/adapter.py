@@ -43,7 +43,7 @@ def _detect_data_dir_name(game_dir: Path, project_cfg: dict[str, Any], um_cfg: d
 
 
 class UnityMonoAdapter(EngineAdapter):
-    """Adapter for Unity Mono games (including Potion Craft)."""
+    """Adapter for Unity Mono games (Managed assemblies + StreamingAssets localization)."""
 
     name = "unity-mono"
 
@@ -62,7 +62,7 @@ class UnityMonoAdapter(EngineAdapter):
                 managed_dirs.append(managed.relative_to(root).as_posix())
                 for dll in sorted(managed.glob("*.dll")):
                     low = dll.name.lower()
-                    if "assembly-csharp" in low or "scripts" in low or "potioncraft" in low:
+                    if "assembly-csharp" in low or "scripts" in low:
                         assemblies.append(dll.relative_to(root).as_posix())
 
             streaming = ddir / "StreamingAssets"
@@ -93,20 +93,6 @@ class UnityMonoAdapter(EngineAdapter):
     def extract(self, game_dir: Path, project_dir: Path) -> list[dict[str, Any]]:
         root = Path(game_dir).resolve()
         proj = Path(project_dir).resolve()
-
-        # Preserve Potion Craft's existing authoritative TSVs without mutating data/id.tsv or live game files
-        if _is_potion_craft_project(proj):
-            existing_tsv = None
-            for cand in (proj / "data" / "id.tsv", proj / "data" / "id_template.tsv"):
-                if cand.is_file():
-                    existing_tsv = cand
-                    break
-            if existing_tsv is not None:
-                return read_master_tsv(existing_tsv)
-            raise NotImplementedError(
-                "Potion Craft TSV not found; run games/potion-craft/tools/extract_localization.py "
-                "against the game bundle to generate data/id_template.tsv."
-            )
 
         # Generic Unity Mono: inspect loose StreamingAssets localization JSON/TSV if present
         probe_info = self.probe(root)
@@ -141,10 +127,15 @@ class UnityMonoAdapter(EngineAdapter):
             write_master_tsv(master_out, records, schema="canonical")
             return records
 
+        # If a game-specific extractor already populated a project TSV, return it without mutating
+        for cand in (proj / "data" / "id.tsv", proj / "data" / "id_template.tsv"):
+            if cand.is_file():
+                return read_master_tsv(cand)
+
         raise NotImplementedError(
             "No loose StreamingAssets localization JSON/TSV found for Unity Mono target. "
             "Binary UnityFS bundles/resources.assets require a game-specific extractor "
-            "(e.g. tools/extract_strings.py or REA inspect_artifact)."
+            "(e.g. a custom plugin or asset inspection tool)."
         )
 
     def build(

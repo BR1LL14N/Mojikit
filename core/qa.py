@@ -247,7 +247,7 @@ def validate_tsv_file(
     glossary_rules: dict[str, Any] | None = None,
     strict_glossary: bool = False,
 ) -> dict[str, Any]:
-    """Validate a canonical or Potion Craft TSV file and return a structured QA report."""
+    """Validate a canonical or legacy 4-column TSV file and return a structured QA report."""
     text, _ = read_text_smart(tsv_path)
     lines = text.splitlines()
     errors: list[str] = []

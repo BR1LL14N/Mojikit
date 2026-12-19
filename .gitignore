@@ -1,7 +1,9 @@
-.superpowers/
 .venv/
 vendor/
 dist/
+**/dist/
+build_exe/
+*.spec
 *.egg-info/
 **/build/
 **/state/deploy_manifest.json

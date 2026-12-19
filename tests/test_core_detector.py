@@ -11,7 +11,7 @@ WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
 if str(WORKSPACE_ROOT) not in sys.path:
     sys.path.insert(0, str(WORKSPACE_ROOT))
 
-_ENV_UNITY_DIR = os.environ.get("LOC_TEST_POTION_CRAFT_DIR", "").strip()
+_ENV_UNITY_DIR = os.environ.get("LOC_TEST_UNITY_MONO_DIR", "").strip()
 _LIVE_UNITY_RELEASE_DIR = Path(_ENV_UNITY_DIR) if _ENV_UNITY_DIR else None
 
 
@@ -233,7 +233,7 @@ class TestCoreDetector(unittest.TestCase):
 
     @unittest.skipUnless(
         _LIVE_UNITY_RELEASE_DIR is not None and _LIVE_UNITY_RELEASE_DIR.exists(),
-        "Set LOC_TEST_POTION_CRAFT_DIR to run optional live Unity Mono release test",
+        "Set LOC_TEST_UNITY_MONO_DIR to run optional live Unity Mono release test",
     )
     def test_detect_optional_live_unity_release_readonly(self):
         from core.detector import detect_engine

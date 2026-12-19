@@ -67,7 +67,7 @@ def _resolve_image_pak_paths(game_dir: Path, pak_name: str) -> tuple[Path, Path]
 
 
 class LucaSystemAdapter(EngineAdapter):
-    """Adapter for LucaSystem / PROTOTYPE visual novels (e.g. Summer Pockets RB)."""
+    """Adapter for LucaSystem / PROTOTYPE visual novels."""
 
     name = "lucasystem"
 

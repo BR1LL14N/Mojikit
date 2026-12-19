@@ -183,6 +183,44 @@ python -B loc.py verify my-game
 python -B loc.py uninstall my-game
 ```
 
+### 6. Share Portable `.mjkpatch` Packages & Install via GUI
+
+Package your finished localization into a single portable `.mjkpatch` (ZIP) file that another user with the same game can safely install on their own machine:
+
+```bash
+# Export portable patch (default 'rebuild' mode ships translation data + base SHA-256 hashes only)
+python -B loc.py patch-export my-game --patch-version 1.0.0 --author "YourName"
+
+# Or export pre-built overlay files (e.g. Ren'Py tl/ or private Unity Mono managed DLLs)
+python -B loc.py patch-export my-game --mode overlay --partial
+
+# Inspect, install, list, verify, or cleanly uninstall on another PC via CLI
+python -B loc.py patch-inspect my-game-id-1.0.0.mjkpatch
+python -B loc.py patch-install my-game-id-1.0.0.mjkpatch --game-dir "/path/to/TargetGame"
+python -B loc.py patch-list "/path/to/TargetGame"
+python -B loc.py patch-verify "/path/to/TargetGame" my-game-id
+python -B loc.py patch-uninstall "/path/to/TargetGame" my-game-id
+```
+
+#### Simple Desktop GUI Installer (Zero Dependencies)
+
+For non-CLI users, launch the built-in Tkinter GUI installer (select `.mjkpatch` + game folder → verify SHA-256 compatibility → **Install / Verify / Uninstall**):
+
+```bash
+python -B -m gui.installer
+# Or, after `pip install -e .`:
+mojikit-installer my-game-id-1.0.0.mjkpatch
+```
+
+Optionally build one reusable standalone Windows executable (`MojikitInstaller.exe`) that works for any `.mjkpatch`:
+
+```bash
+pip install -e ".[packager]"
+python scripts/build_installer_exe.py
+```
+
+> **Note:** Unsigned Windows `.exe` files may trigger a Microsoft Defender SmartScreen prompt on other PCs. Sharing small `.mjkpatch` archives alongside a single reusable `MojikitInstaller.exe` keeps downloads compact and avoids repackaging an executable per game.
+
 ---
 
 ## CLI Reference
@@ -209,6 +247,12 @@ Global options available before any subcommand: `--version`, `--games-root PATH`
 | `deploy <slug>` | Create `.bak` & deploy atomically to game | `--game-dir`, `--partial`, QA/font flags |
 | `verify <slug>` | Verify SHA-256 checksums of deployed files | `--game-dir` |
 | `uninstall <slug>` | Restore `.bak` backups & remove patch files | `--game-dir` |
+| `patch-export <slug>` | Export portable `.mjkpatch` ZIP archive | `--out`, `--mode rebuild\|overlay`, `--patch-version`, `--partial`, `--author`, `--notes` |
+| `patch-inspect <file>` | Validate & display `.mjkpatch` manifest | — |
+| `patch-install <file>` | Install `.mjkpatch` with base hash & `.bak` guard | `--game-dir`, `--force` |
+| `patch-list <game_dir>` | List Mojikit patches installed in `<game_dir>` | — |
+| `patch-verify <dir> <id>` | Verify SHA-256 of installed `.mjkpatch` & `.bak` | — |
+| `patch-uninstall <dir> <id>` | Restore `.bak` & uninstall `.mjkpatch` cleanly | — |
 
 ---
 
@@ -276,7 +320,7 @@ Built-in `tag_profile` presets validated by `core/qa.py`:
 | `renpy` | Ren'Py scripts | `[var]`, `{tag}`, `%(fmt)s`, escaped `{{` / `[[`, `\n` |
 | `rpgmaker` | RPG Maker MV / MZ / Classic | `\N[n]`, `\V[n]`, `\C[n]`, `\I[n]`, `\P[n]`, control escapes |
 | `lucasystem` | LucaSystem / PROTOTYPE | `[tag]`, `<tag>`, `{tag}`, `#num`, `$d`, `@Speaker@`, `❝❞` |
-| `unity_tmp` / `unity_potion_craft` | Unity TextMeshPro / Mono | `{0}`, `<color>`, `[b]` / `[i]` balance, `\n` |
+| `unity_tmp` *(alias: `unity_potion_craft`)* | Unity TextMeshPro / Mono | `{0}`, `<color>`, `[b]` / `[i]` balance, `\n` |
 | `kirikiri` | KiriKiri/KAG & TyranoBuilder | `[l]`, `[r]`, `[p]`, `@command`, `%var`, `\n` |
 | `generic` | Fallback / Godot / Web | `{var}`, `<tag>`, `[tag]`, `%s`/`%d`/`%i`/`%f`, `\n` |
 
@@ -286,7 +330,7 @@ Each project's `data/glossary.json` supports canonical terminology enforcement (
 {
   "world_terms": { "Philosopher's Stone": "Batu Filsuf" },
   "ui_terms": { "New Game": "Permainan Baru" },
-  "do_not_translate": ["PotionCraft", "Steamworks"]
+  "do_not_translate": ["MyStudioBrand", "Steamworks"]
 }
 ```
 
@@ -309,6 +353,7 @@ Mojikit/
 │   ├── font_audit.py         # TTF/OTF/TTC glyph coverage auditor
 │   ├── tm.py                 # Translation Memory export/apply & master sync
 │   ├── interchange.py        # Gettext .po & XLIFF 1.2 converters
+│   ├── patcher.py            # Portable .mjkpatch export, inspect, install & uninstall
 │   └── deployer.py           # Transactional .bak deploy, verify & uninstall
 ├── engines/
 │   ├── registry.py           # Adapter registry & game_loc.adapters entry points
@@ -320,6 +365,10 @@ Mojikit/
 │   ├── vn_classic/           # Loose .ks extract/build + KiriKiri/Artemis probe
 │   ├── unity_il2cpp/         # Scaffold probe for IL2CPP + Addressables
 │   └── web_electron/         # Scaffold probe for Electron/NW.js (.asar)
+├── gui/
+│   └── installer.py          # Headless controller & zero-dependency Tkinter patch GUI
+├── scripts/
+│   └── build_installer_exe.py # Optional PyInstaller helper for MojikitInstaller.exe
 ├── templates/                # Portable project scaffolding templates
 ├── tests/                    # Self-contained unit & CLI integration suite
 ├── loc.py                    # Universal CLI entrypoint
@@ -347,7 +396,7 @@ At runtime, `engines.registry` automatically discovers and registers installed e
 python -B -m unittest discover -s tests -v
 ```
 
-All core and engine unit tests run against isolated in-memory or temporary fixtures with zero dependency on external game installations. Optional live-game verification tests remain skipped unless `LOC_TEST_POTION_CRAFT_DIR` or `LOC_TEST_LUCASYSTEM_DIR` are explicitly exported.
+All core and engine unit tests run against isolated in-memory or temporary fixtures with zero dependency on external game installations. Optional live-game verification tests remain skipped unless `LOC_TEST_UNITY_MONO_DIR` or `LOC_TEST_LUCASYSTEM_DIR` are explicitly exported.
 
 ---
 

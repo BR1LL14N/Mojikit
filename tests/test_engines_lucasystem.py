@@ -249,7 +249,7 @@ class TestLucaSystemPakBytecodeAndAdapter(unittest.TestCase):
             proj_dir = tmp_path / "Project"
             (game_dir / "files").mkdir(parents=True)
             (proj_dir / "data").mkdir(parents=True)
-            (game_dir / "SummerPocketsRB.exe").write_bytes(b"MZ" + b"\x00" * 62)
+            (game_dir / "SampleLucaVN.exe").write_bytes(b"MZ" + b"\x00" * 62)
             (game_dir / "files" / "SCRIPT.PAK").write_bytes(script_pak)
             (game_dir / "files" / "PARAM.PAK").write_bytes(param_pak)
 
@@ -453,10 +453,10 @@ class TestLucaSystemPakBytecodeAndAdapter(unittest.TestCase):
             (game_dir / "files").mkdir(parents=True)
             (proj_dir / "data").mkdir(parents=True)
             (game_dir / "files" / "SCRIPT.PAK").write_bytes(script_pak)
-            (game_dir / "SummerPocketsRB.exe.bak").write_bytes(fake_exe)
-            (game_dir / "SummerPocketsRB.exe").write_bytes(patched)  # already patched live EXE
+            (game_dir / "SampleLucaVN.exe.bak").write_bytes(fake_exe)
+            (game_dir / "SampleLucaVN.exe").write_bytes(patched)  # already patched live EXE
             (proj_dir / "data" / "exe_strings.json").write_text(
-                json.dumps({"exe_name": "SummerPocketsRB.exe", "entries": entries}),
+                json.dumps({"exe_name": "SampleLucaVN.exe", "entries": entries}),
                 encoding="utf-8",
             )
             adapter.extract(game_dir, proj_dir)
@@ -466,8 +466,8 @@ class TestLucaSystemPakBytecodeAndAdapter(unittest.TestCase):
             write_master_tsv(proj_dir / "data" / "id.tsv", rows, schema="canonical")
             mappings = adapter.build(game_dir, proj_dir, partial=False)
             self.assertEqual(len(mappings), 2)
-            self.assertEqual(mappings[1], ("build/SummerPocketsRB.exe", "SummerPocketsRB.exe"))
-            self.assertEqual((proj_dir / "build" / "SummerPocketsRB.exe").read_bytes(), patched)
+            self.assertEqual(mappings[1], ("build/SampleLucaVN.exe", "SampleLucaVN.exe"))
+            self.assertEqual((proj_dir / "build" / "SampleLucaVN.exe").read_bytes(), patched)
 
     def test_image_pak_cz1_lossless_roundtrip_and_real_parts_identity(self):
         import hashlib

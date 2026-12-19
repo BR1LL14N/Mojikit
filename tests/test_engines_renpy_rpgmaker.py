@@ -651,6 +651,36 @@ class TestScaffoldAdaptersAndUnityMono(unittest.TestCase):
             )
             self.assertTrue((proj_dir / "build" / "id.tsv").is_file())
 
+    def test_unity_mono_extract_loose_streaming_assets_json_and_tsv(self):
+        from core.schema import read_master_tsv
+        from engines.unity_mono.adapter import UnityMonoAdapter
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            game_dir = tmp_path / "LooseUnity"
+            loc_dir = game_dir / "LooseUnity_Data" / "StreamingAssets" / "Localization"
+            loc_dir.mkdir(parents=True)
+            (loc_dir / "ui.json").write_text(
+                json.dumps({"btn_start": "Start Game", "btn_quit": "Quit"}),
+                encoding="utf-8",
+            )
+            proj_dir = tmp_path / "proj"
+            (proj_dir / "data").mkdir(parents=True)
+
+            adapter = UnityMonoAdapter()
+            entries = adapter.extract(game_dir, proj_dir)
+            self.assertEqual(len(entries), 2)
+            rows = read_master_tsv(proj_dir / "data" / "master_en.tsv")
+            self.assertEqual([r["source"] for r in rows], ["Start Game", "Quit"])
+
+            # Empty StreamingAssets without existing project TSV must raise NotImplementedError
+            empty_game = tmp_path / "BinaryUnity"
+            (empty_game / "BinaryUnity_Data" / "Managed").mkdir(parents=True)
+            empty_proj = tmp_path / "empty_proj"
+            (empty_proj / "data").mkdir(parents=True)
+            with self.assertRaises(NotImplementedError):
+                adapter.extract(empty_game, empty_proj)
+
 
 class TestPluginsAndExtendedAdapters(unittest.TestCase):
     def test_registry_supports_custom_registration_and_entrypoints(self):

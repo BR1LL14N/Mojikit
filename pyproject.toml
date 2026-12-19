@@ -19,10 +19,12 @@ Issues = "https://github.com/BR1LL14N/Mojikit/issues"
 [project.optional-dependencies]
 fonts = ["fonttools>=4.40"]
 images = ["Pillow>=10.0"]
+packager = ["pyinstaller>=6.0"]
 all = ["fonttools>=4.40", "Pillow>=10.0"]
 
 [project.scripts]
 mojikit = "loc:main"
+mojikit-installer = "gui.installer:main"
 loc = "loc:main"
 
 [tool.setuptools]
@@ -30,4 +32,4 @@ py-modules = ["loc"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["core*", "engines*"]
+include = ["core*", "engines*", "gui*"]
