@@ -72,6 +72,10 @@ python -B loc.py patch-install my-game-id-1.0.0.mjkpatch --game-dir "C:\Games\My
 python -B -m gui.installer
 ```
 
+<p align="center">
+  <img src="assets/gui_installer.png" alt="Tampilan Mojikit Patch Installer GUI" width="640" />
+</p>
+
 *(Opsional)* Buat satu file `MojikitInstaller.exe` reusable untuk Windows:
 
 ```bash

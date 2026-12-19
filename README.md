@@ -45,25 +45,20 @@ Localizing commercial or indie games across diverse engines typically forces tra
 
 ## Architecture Pipeline
 
-```text
-  [Target Game Directory]
-            │
-            ▼  loc.py scan
-  [Engine Detector & Scaffolder] ──► Portable game.json + gitignored game.local.json
-            │
-            ▼  loc.py extract --split
-  [Engine Adapter Registry] ───────► data/master_en.tsv ──► data/shards/ (P1 → P2 → P3)
-            │                                                       │
-            │    (CAT tools: export-po / export-xliff) ◄────────────┤
-            │    (TM reuse:  tm-export / tm-apply / sync-master) ◄──┤
-            ▼                                                       ▼
-  [QA + Glossary + Font Audit] ◄── loc.py checkpoint / merge / validate
-            │
-            ▼  loc.py build [--partial] [--strict-fonts] [--strict-glossary]
-  [build/ Staged Patch Artifacts]
-            │
-            ▼  loc.py deploy / verify / uninstall
-  [Target Game Files + .bak + SHA-256 Deploy Manifest]
+```mermaid
+flowchart TD
+    G["Target Game Directory"] -->|"loc.py scan"| D["Engine Detector & Scaffolder"]
+    D --> C["Portable game.json + gitignored game.local.json"]
+    D -->|"loc.py extract --split"| E["Engine Adapter Registry (11 Engines + Plugins)"]
+    E --> M["data/master_en.tsv"]
+    M --> S["data/shards/ (P1 -> P2 -> P3)"]
+    M <-->|"export-po / export-xliff"| CAT["CAT Tools (Poedit / Weblate / Crowdin)"]
+    M <-->|"tm-export / tm-apply / sync-master"| TM["Translation Memory & Patch Sync"]
+    S -->|"loc.py checkpoint / merge"| QA["Tag QA + Glossary + Font Glyph Audit"]
+    QA -->|"loc.py build [--partial] [--strict-fonts]"| B["build/ Staged Runtime Patch Artifacts"]
+    B -->|"loc.py deploy / verify / uninstall"| DEP["Local Game Files + .bak + SHA-256 Manifest"]
+    QA -->|"loc.py patch-export"| PKG["Portable .mjkpatch (ZIP + Base SHA-256)"]
+    PKG -->|"CLI patch-install / Mojikit Patch Installer GUI"| FRIEND["Another PC's Game + .bak + .mojikit/ Manifest"]
 ```
 
 ---
@@ -206,6 +201,10 @@ python -B loc.py patch-uninstall "/path/to/TargetGame" my-game-id
 
 For non-CLI users, launch the built-in Tkinter GUI installer (select `.mjkpatch` + game folder → verify SHA-256 compatibility → **Install / Verify / Uninstall**):
 
+<p align="center">
+  <img src="assets/gui_installer.png" alt="Mojikit Patch Installer GUI" width="640" />
+</p>
+
 ```bash
 python -B -m gui.installer
 # Or, after `pip install -e .`:
@@ -340,7 +339,7 @@ Each project's `data/glossary.json` supports canonical terminology enforcement (
 
 ```text
 Mojikit/
-├── assets/                   # Project icon (icon.png)
+├── assets/                   # Project icon (icon.png) & GUI screenshot (gui_installer.png)
 ├── core/
 │   ├── config.py             # Dynamic root & game_dir path resolution
 │   ├── detector.py           # 11-engine signature detector & scaffolder
