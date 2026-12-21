@@ -19,8 +19,9 @@ Issues = "https://github.com/BR1LL14N/Mojikit/issues"
 [project.optional-dependencies]
 fonts = ["fonttools>=4.40"]
 images = ["Pillow>=10.0"]
+unreal = ["pyooz>=0.0.8"]
 packager = ["pyinstaller>=6.0"]
-all = ["fonttools>=4.40", "Pillow>=10.0"]
+all = ["fonttools>=4.40", "Pillow>=10.0", "pyooz>=0.0.8"]
 
 [project.scripts]
 mojikit = "loc:main"

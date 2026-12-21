@@ -32,6 +32,9 @@ TAG_PROFILES: dict[str, re.Pattern[str]] = {
     "lucasystem": re.compile(
         r"\[[^\]\r\n]+\]|<[^>\r\n]+>|\{[^}\r\n]+\}|#\d+|\$d|\r?\n"
     ),
+    "unreal": re.compile(
+        r"\{[^}\r\n]+\}(?:\|(?:plural|gender|ordinal|hpp)\([^)\r\n]*\))?|<[^>\r\n]+>|%[sdif]|\r?\n"
+    ),
     "generic": re.compile(
         r"\{[^}\r\n]+\}|<[^>\r\n]+>|\[[^\]\r\n]+\]|%[sdif]|\r?\n"
     ),
@@ -57,6 +60,7 @@ _DELIMITER_CHECKS: dict[str, tuple[str, ...]] = {
     "rpgmaker": ("[", "]"),
     "kirikiri": ("[", "]"),
     "lucasystem": ("[", "]", "{", "}"),
+    "unreal": ("{", "}", "<", ">"),
     "generic": ("[", "]", "{", "}"),
 }
 

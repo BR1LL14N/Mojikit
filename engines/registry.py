@@ -12,6 +12,7 @@ from engines.renpy.adapter import RenpyAdapter
 from engines.rpgmaker.adapter import RpgMakerAdapter, RpgMakerClassicAdapter
 from engines.unity_il2cpp.adapter import UnityIl2CppAdapter
 from engines.unity_mono.adapter import UnityMonoAdapter
+from engines.unreal.adapter import UnrealAdapter
 from engines.vn_classic.adapter import VnClassicAdapter
 from engines.web_electron.adapter import WebElectronAdapter
 
@@ -29,6 +30,7 @@ ADAPTER_REGISTRY: dict[str, EngineAdapter] = {
     "tyranobuilder": VnClassicAdapter("tyranobuilder"),
     "electron-nwjs": WebElectronAdapter(),
     "godot": GodotAdapter(),
+    "unreal": UnrealAdapter(),
 }
 
 _ENTRYPOINTS_LOADED = False

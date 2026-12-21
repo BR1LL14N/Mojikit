@@ -78,11 +78,38 @@ def _pristine_file_path(game_root: Path, rel_posix: str) -> Path | None:
     return None
 
 
+def _collect_mojikit_added_files(project_dir: Path, game_root: Path) -> set[str]:
+    """Return normalized rel_paths that Mojikit itself previously added (existed_before == False)."""
+    added: set[str] = set()
+    manifest_paths: list[Path] = [project_dir / "state" / "deploy_manifest.json"]
+    state_dir = game_root / MOJIKIT_STATE_DIR
+    if state_dir.is_dir():
+        manifest_paths.extend(sorted(state_dir.glob("*.manifest.json")))
+
+    for mpath in manifest_paths:
+        if not mpath.is_file():
+            continue
+        try:
+            data = json.loads(mpath.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        files = data.get("files") if isinstance(data, dict) else None
+        if not isinstance(files, list):
+            continue
+        for entry in files:
+            if not isinstance(entry, dict):
+                continue
+            rel = str(entry.get("rel_path") or "").replace("\\", "/").lstrip("/")
+            if rel and entry.get("existed_before") is False:
+                added.add(rel.lower())
+    return added
+
+
 def _collect_rebuild_base_fingerprints(
     engine: str,
     game_root: Path,
     project_dir: Path,
-    tsv_path: Path,
+    tsv_path: Path | None = None,
 ) -> dict[str, str]:
     """Collect expected SHA-256 digests of pristine base files modified during rebuild."""
     fingerprints: dict[str, str] = {}
@@ -99,7 +126,7 @@ def _collect_rebuild_base_fingerprints(
     if eng == "rpgmaker-mv-mz":
         prefix = "www/data" if (game_root / "www" / "data").is_dir() else "data"
         _record(f"{prefix}/System.json")
-        if tsv_path.is_file():
+        if tsv_path is not None and tsv_path.is_file():
             try:
                 for row in read_master_tsv(tsv_path):
                     key = str(row.get("key") or "")
@@ -145,7 +172,7 @@ def _collect_rebuild_base_fingerprints(
                         if pak_file is not None:
                             _record(pak_file.relative_to(game_root).as_posix())
     elif eng in ("godot", "kirikiri-kag", "tyranobuilder"):
-        if tsv_path.is_file():
+        if tsv_path is not None and tsv_path.is_file():
             try:
                 contexts = {
                     str(row.get("context") or "").replace("\\", "/").strip()
@@ -156,6 +183,21 @@ def _collect_rebuild_base_fingerprints(
                     _record(ctx)
             except ValueError:
                 pass
+    elif eng == "unreal":
+        for child in sorted(game_root.iterdir(), key=lambda p: p.name.lower()):
+            if not child.is_dir() or child.name.lower() == "engine":
+                continue
+            paks_dir = child / "Content" / "Paks"
+            if paks_dir.is_dir():
+                for arc in sorted(paks_dir.iterdir(), key=lambda p: p.name.lower()):
+                    if not arc.is_file():
+                        continue
+                    low = arc.name.lower()
+                    if low.endswith(("_p.pak", "_p.utoc", "_p.ucas")) or low.startswith("global."):
+                        continue
+                    if low.endswith((".utoc", ".pak")):
+                        _record(arc.relative_to(game_root).as_posix())
+                break
     return fingerprints
 
 
@@ -474,6 +516,7 @@ def create_patch_package(
             )
         adapter = get_adapter(engine)
         mappings = adapter.build(resolved_game_dir, project_dir, partial=partial)
+        added_by_mojikit = _collect_mojikit_added_files(project_dir, resolved_game_dir)
         overwrites_existing = False
         for local_rel, game_rel in mappings:
             built_file = (project_dir / local_rel).resolve()
@@ -482,10 +525,19 @@ def create_patch_package(
             norm_game_rel = _validate_archive_member_path(game_rel.replace("\\", "/"))
             archive_items.append((f"payload/{norm_game_rel}", built_file.read_bytes(), norm_game_rel))
             if include_base_hashes:
-                pristine = _pristine_file_path(resolved_game_dir, norm_game_rel)
-                if pristine is not None:
-                    base_fingerprints[norm_game_rel] = sha256_file(pristine)
-                    overwrites_existing = True
+                is_unreal_patch_mount = (
+                    engine == "unreal"
+                    and norm_game_rel.lower().endswith(("_p.pak", "_p.utoc", "_p.ucas"))
+                )
+                if norm_game_rel.lower() not in added_by_mojikit and not is_unreal_patch_mount:
+                    pristine = _pristine_file_path(resolved_game_dir, norm_game_rel)
+                    if pristine is not None:
+                        base_fingerprints[norm_game_rel] = sha256_file(pristine)
+                        overwrites_existing = True
+        if include_base_hashes and engine == "unreal":
+            base_fingerprints.update(
+                _collect_rebuild_base_fingerprints(engine, resolved_game_dir, project_dir, None)
+            )
         if overwrites_existing:
             warnings.append(
                 "Overlay patch includes files that overwrite existing game files; "

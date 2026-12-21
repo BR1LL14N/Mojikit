@@ -10,7 +10,7 @@
 
 ## Fitur Utama
 
-- **Deteksi Engine & Scaffolding Otomatis (`loc.py scan`)**: Mengenali 11 engine game (`renpy`, `rpgmaker-mv-mz`, `rpgmaker-classic`, `lucasystem`, `unity-mono`, `unity-il2cpp`, `kirikiri-kag`, `artemis`, `tyranobuilder`, `electron-nwjs`, `godot`), arsitektur biner (`x86` / `x86_64`), kandidat arsip skrip, dan font.
+- **Deteksi Engine & Scaffolding Otomatis (`loc.py scan`)**: Mengenali 12 engine game (`renpy`, `rpgmaker-mv-mz`, `rpgmaker-classic`, `lucasystem`, `unreal`, `unity-mono`, `unity-il2cpp`, `kirikiri-kag`, `artemis`, `tyranobuilder`, `electron-nwjs`, `godot`), arsitektur biner (`x86` / `x86_64`), kandidat arsip skrip, dan font.
 - **Konfigurasi Path Dinamis & Portabel (`core/config.py`)**: Path game lokal Anda tidak masuk ke `game.json` secara default, melainkan disimpan di `game.local.json` (yang di-ignore Git) atau di-override lewat `--games-root`, `--game-dir`, `LOC_GAMES_ROOT`, dan `LOC_GAME_DIR_<SLUG>`.
 - **Sistem Cicil (Resumable Sharding)**: Memecah TSV besar tanpa memotong batas konteks (`P1_foundation` -> `P2_story_main` -> `P3_story_extra`), menjaga hasil shard lama saat split ulang, dan mencatat progres di `state/progress.json` + `PROGRESS.md` dengan path relatif portabel.
 - **QA Tag Multi-Engine, Glosarium & Audit Font**: Memeriksa keutuhan tag (`{0}`, `%s`, `[b]`, `\N[1]`, `$d`), keseimbangan tanda kutip VN, kunci nama karakter (`qa.protected_speakers`), konsistensi istilah glosarium (`core/glossary.py`), batas lebar baris (`--max-line-chars`), serta kelengkapan glyph TTF sebelum `build` (`--check-fonts`, `--strict-fonts`).
@@ -26,6 +26,7 @@
 | `renpy` | Penuh | Pembaca RPA-2.0/3.0 murni Python, ekstraksi `.rpy`, build partial-safe ke `tl/<bahasa>/` + toggle bahasa |
 | `rpgmaker-mv-mz` | Penuh | Auto-deteksi `www/data/` (MV) vs `data/` (MZ), ekstraksi event `101`/`401`/`102`/`405` & database JSON, build partial-safe |
 | `lucasystem` | Penuh | Pack/unpack `PAK` (xxHash64 & 4-byte aligned), relokasi bytecode `0x24` + verifikasi jump offset, codec gambar CZ1, patch EXE berbasis batas ukuran |
+| `unreal` | Penuh (`.locres` + IoStore) | Pembaca/penulis `.pak` (v8–v12) & `.locres` (v0–v3) murni Python, IoStore `.utoc`/`.ucas` (v3–v8, CHD Minimal Perfect Hash + `FIoContainerHeader` v5), patcher aset Zen multi-bahasa (`overwrite` atau `append` bahasa mandiri + `pak_ini_patches`), patch non-destruktif `*_P` *uncompressed* (ekstraksi Oodle via `pip install -e ".[unreal]"` / `MOJIKIT_OODLE_DLL` opsional) |
 | `unity-mono` | Penuh (Config / StreamingAssets) | Ekstraksi JSON/TSV lepas & staging patch Managed DLL + `StreamingAssets/Localization/` berbasis konfigurasi `game.json["unity_mono"]` |
 | `godot` | Penuh (CSV/PO Lepas) / Probe (`.pck`) | Ekstraksi & build katalog CSV / Gettext `.po`/`.pot`; probe arsip `.pck` |
 | `kirikiri-kag` / `tyranobuilder` | Penuh (`.ks` Lepas) / Probe (`.xp3`) | Ekstraksi & build skrip `.ks` lepas (UTF-8/CP932); probe arsip `.xp3` |

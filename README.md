@@ -33,7 +33,7 @@ Localizing commercial or indie games across diverse engines typically forces tra
 
 ### Core Capabilities
 
-- **Automated Engine Detection & Scaffolding (`scan`)**: Identifies 11 engines (`renpy`, `rpgmaker-mv-mz`, `rpgmaker-classic`, `lucasystem`, `unity-mono`, `unity-il2cpp`, `kirikiri-kag`, `artemis`, `tyranobuilder`, `electron-nwjs`, `godot`), PE binary architectures (`x86` / `x86_64`), script archives, fonts, and QA tag profiles.
+- **Automated Engine Detection & Scaffolding (`scan`)**: Identifies 12 engines (`renpy`, `rpgmaker-mv-mz`, `rpgmaker-classic`, `lucasystem`, `unreal`, `unity-mono`, `unity-il2cpp`, `kirikiri-kag`, `artemis`, `tyranobuilder`, `electron-nwjs`, `godot`), PE binary architectures (`x86` / `x86_64`), script archives, fonts, and QA tag profiles.
 - **Portable, Zero-Leak Project Layout (`core/config.py`)**: Keeps local machine paths out of version-controlled metadata. `game.json` and `state/progress.json` store portable relative data while machine-specific install locations live in gitignored `game.local.json`, environment variables, or CLI flags.
 - **Resumable Tiered Sharding (*Sistem Cicil*)**: Splits large TSV datasets along context boundaries into prioritized shards (`P1_foundation` → `P2_story_main` → `P3_story_extra`), preserves finished translations across re-splits, and updates `state/progress.json` plus a human-readable `PROGRESS.md` dashboard.
 - **Multi-Engine Tag, Glossary & Font QA**: Verifies engine placeholders (`{0}`, `%s`, `[b]`, `\N[1]`, `$d`), curly-quote balance, speaker locks (`qa.protected_speakers`), glossary/do-not-translate consistency (`core/glossary.py`), line-width bounds (`--max-line-chars`), and TTF/OTF/TTC glyph coverage (`--check-fonts` / `--strict-fonts`).
@@ -49,7 +49,7 @@ Localizing commercial or indie games across diverse engines typically forces tra
 flowchart TD
     G["Target Game Directory"] -->|"loc.py scan"| D["Engine Detector & Scaffolder"]
     D --> C["Portable game.json + gitignored game.local.json"]
-    D -->|"loc.py extract --split"| E["Engine Adapter Registry (11 Engines + Plugins)"]
+    D -->|"loc.py extract --split"| E["Engine Adapter Registry (12 Engines + Plugins)"]
     E --> M["data/master_en.tsv"]
     M --> S["data/shards/ (P1 -> P2 -> P3)"]
     M <-->|"export-po / export-xliff"| CAT["CAT Tools (Poedit / Weblate / Crowdin)"]
@@ -70,6 +70,7 @@ flowchart TD
 | `renpy` | **Full** | Pure-Python RPA-2.0/3.0 archive reader (traversal & pickle-safe), `.rpy` AST/string extraction, partial-safe `game/tl/<language>/` + language toggle screen generation |
 | `rpgmaker-mv-mz` | **Full** | Auto-detects `www/data/` (MV) vs `data/` (MZ), extracts event commands (`101`, `102`, `401`, `405`) & database JSONs, partial-safe JSON coordinate rebuild |
 | `lucasystem` | **Full** | xxHash64 / 4-byte-aligned `.pak` pack & unpack, `SCRIPT.PAK` `0x24` bytecode string relocation with jump-target verification, CZ1 (8/32bpp) image codec, bounds-checked PE `.exe` string patching |
+| `unreal` | **Full (`.locres` + IoStore)** | Pure-Python `.pak` (v8–v12) & `.locres` (v0–v3) codec, UE5 IoStore `.utoc`/`.ucas` (v3–v8, CHD Minimal Perfect Hash + `FIoContainerHeader` v5), Zen multi-language DataAsset patcher (`overwrite` or non-destructive `append` language + `pak_ini_patches`), uncompressed `*_P` patch mounts |
 | `unity-mono` | **Full (Config / StreamingAssets)** | Loose JSON/TSV extraction and config-driven `game.json["unity_mono"]` Managed DLL + `StreamingAssets/Localization/` staging |
 | `godot` | **Full (Loose) / Probe (`.pck`)** | Extracts & partial-builds unpacked localization CSV and Gettext `.po`/`.pot` catalogs; probes `.pck` archives and `project.godot` |
 | `kirikiri-kag` / `tyranobuilder` | **Full (Loose `.ks`) / Probe (`.xp3`)** | Extracts & partial-builds loose `.ks` scripts (UTF-8/UTF-16/CP932 auto-detect while preserving labels, `@commands`, tags, and `[iscript]` blocks); probes `.xp3` archives |
@@ -89,7 +90,7 @@ Python **3.10+** is required. Most core CLI features (`scan`, `estimate`, `next`
 git clone https://github.com/BR1LL14N/Mojikit.git
 cd Mojikit
 
-# Install editable package with all optional dependencies (fontTools + Pillow)
+# Install editable package with all optional dependencies (fontTools + Pillow + pyooz)
 pip install -e ".[all]"
 
 # Or run directly via Python without installing
@@ -99,6 +100,8 @@ python -B loc.py --help
 Optional extras:
 - `pip install -e ".[fonts]"` — adds `fontTools` for `--check-fonts` / `--strict-fonts`.
 - `pip install -e ".[images]"` — adds `Pillow` for LucaSystem CZ1 image asset extraction & re-encoding.
+- `pip install -e ".[unreal]"` — adds open-source `pyooz` (`ooz`) for decompressing Oodle-compressed UE4/UE5 `.pak`/`.ucas` archives during extraction (patch recipients installing `.mjkpatch` never need Oodle).
+- `pip install -e ".[packager]"` — adds `PyInstaller` to build a standalone `MojikitInstaller.exe`.
 
 ---
 
@@ -310,6 +313,29 @@ For `unity-mono` projects using custom patched Managed assemblies alongside `Str
 }
 ```
 
+For `unreal` (UE4/UE5 IoStore) projects adding a standalone target language without overwriting English:
+
+```json
+{
+  "unreal": {
+    "mode": "iostore",
+    "source_locale": "en",
+    "multilang_strategy": "append",
+    "iostore_text_globs": ["**/Text/DA_LocalizeTextData_*.uasset"],
+    "extra_rows_by_asset": {
+      "DA_LocalizeTextData_UI.uasset": { "BTN_LANG_ID": "Bahasa Indonesia" }
+    },
+    "pak_ini_patches": [
+      {
+        "ini_path": "MyGame/Config/DefaultGame.ini",
+        "section": "[/Script/MyGame.UserSettings]",
+        "append_lines": ["+SupportedLanguages=(CultureName=\"id\",...)"]
+      }
+    ]
+  }
+}
+```
+
 ### Glossary Rules & Built-in QA Profiles
 
 Built-in `tag_profile` presets validated by `core/qa.py`:
@@ -319,6 +345,7 @@ Built-in `tag_profile` presets validated by `core/qa.py`:
 | `renpy` | Ren'Py scripts | `[var]`, `{tag}`, `%(fmt)s`, escaped `{{` / `[[`, `\n` |
 | `rpgmaker` | RPG Maker MV / MZ / Classic | `\N[n]`, `\V[n]`, `\C[n]`, `\I[n]`, `\P[n]`, control escapes |
 | `lucasystem` | LucaSystem / PROTOTYPE | `[tag]`, `<tag>`, `{tag}`, `#num`, `$d`, `@Speaker@`, `❝❞` |
+| `unreal` | Unreal Engine 4 & 5 | `{0}`, `{Name}`, `{Count}\|plural(...)`, `<Style>`, `</>`, `%s`/`%d`/`%i`/`%f`, `\n` |
 | `unity_tmp` *(alias: `unity_potion_craft`)* | Unity TextMeshPro / Mono | `{0}`, `<color>`, `[b]` / `[i]` balance, `\n` |
 | `kirikiri` | KiriKiri/KAG & TyranoBuilder | `[l]`, `[r]`, `[p]`, `@command`, `%var`, `\n` |
 | `generic` | Fallback / Godot / Web | `{var}`, `<tag>`, `[tag]`, `%s`/`%d`/`%i`/`%f`, `\n` |
@@ -342,7 +369,7 @@ Mojikit/
 ├── assets/                   # Project icon (icon.png) & GUI screenshot (gui_installer.png)
 ├── core/
 │   ├── config.py             # Dynamic root & game_dir path resolution
-│   ├── detector.py           # 11-engine signature detector & scaffolder
+│   ├── detector.py           # 12-engine signature detector & scaffolder
 │   ├── schema.py             # Canonical TSV reader/writer & project paths
 │   ├── io_utils.py           # Atomic JSON/text writes & encoding detection
 │   ├── planner.py            # Tier classifier (P1/P2/P3) & token estimator
@@ -359,6 +386,7 @@ Mojikit/
 │   ├── renpy/                # Pure-Python RPA-2.0/3.0 + tl/<lang> builder
 │   ├── rpgmaker/             # RPG Maker MV/MZ extract/build & Classic probe
 │   ├── lucasystem/           # PAK/CZ1/0x24 bytecode/PE EXE binary toolchain
+│   ├── unreal/               # UE4/UE5 .pak, .locres, IoStore .utoc/.ucas & Zen patcher
 │   ├── unity_mono/           # Config-driven Managed + StreamingAssets adapter
 │   ├── godot/                # Loose CSV/PO extract/build + .pck probe
 │   ├── vn_classic/           # Loose .ks extract/build + KiriKiri/Artemis probe

@@ -31,8 +31,12 @@ _SKIP_WRAPPER_DIRS = {
 }
 
 _INTERNAL_ENGINE_DIRS = {
+    "binaries",
+    "content",
+    "engine",
     "managed",
     "monobleedingedge",
+    "paks",
     "plugins",
     "renpy",
     "resources",
@@ -54,6 +58,8 @@ _SCRIPT_EXTENSIONS = {
     ".asar",
     ".bundle",
     ".ks",
+    ".locres",
+    ".pak",
     ".pck",
     ".pfs",
     ".rgss2a",
@@ -65,6 +71,7 @@ _SCRIPT_EXTENSIONS = {
     ".rvdata",
     ".rvdata2",
     ".rxdata",
+    ".utoc",
     ".xp3",
 }
 
@@ -80,7 +87,7 @@ _SCRIPT_FILENAMES = {
     "system.json",
 }
 
-_FONT_EXTENSIONS = {".otf", ".ttc", ".ttf", ".woff", ".woff2"}
+_FONT_EXTENSIONS = {".otf", ".ttc", ".ttf", ".ufont", ".woff", ".woff2"}
 
 _TAG_PROFILE_MAP = {
     "unity-mono": "unity_tmp",
@@ -90,6 +97,7 @@ _TAG_PROFILE_MAP = {
     "rpgmaker-classic": "rpgmaker",
     "kirikiri-kag": "kirikiri",
     "lucasystem": "lucasystem",
+    "unreal": "unreal",
     "godot": "generic",
 }
 
@@ -205,6 +213,27 @@ def _detect_engine_at_root(root: Path) -> str:
         param_pak = _find_child_ci(files_dir, "param.pak")
         if script_pak is not None and param_pak is not None:
             return "lucasystem"
+
+    # 9.6. Unreal Engine 4 / 5 (Engine/ + <Project>/Content/Paks/*.pak or *.utoc)
+    engine_dir = _find_child_ci(root, "engine")
+    if engine_dir is not None and engine_dir.is_dir():
+        has_ue_paks = False
+        for child in _iter_children(root):
+            if not child.is_dir() or child.name.lower() == "engine":
+                continue
+            content_dir = _find_child_ci(child, "content")
+            if content_dir is not None and content_dir.is_dir():
+                paks_dir = _find_child_ci(content_dir, "paks")
+                if paks_dir is not None and paks_dir.is_dir():
+                    if _has_ext_in_dir(paks_dir, {".pak", ".utoc"}):
+                        has_ue_paks = True
+                        break
+        if has_ue_paks:
+            return "unreal"
+        eng_bin = _find_child_ci(engine_dir, "binaries")
+        eng_cfg = _find_child_ci(engine_dir, "config")
+        if eng_bin is not None and eng_bin.is_dir() and eng_cfg is not None and eng_cfg.is_dir():
+            return "unreal"
 
     # 10. Electron / NW.js
     if _find_child_ci(root, "package.nw") is not None:
@@ -509,6 +538,17 @@ def _build_warnings(
             "LucaSystem / PROTOTYPE engine detected (files/SCRIPT.PAK); requires 2-byte aligned bytecode "
             "parsing with jump-offset relocation (0x0f/0x11/0x13/0x15/0x16) and ASCII-safe bitmap font compatibility."
         )
+    elif engine == "unreal":
+        has_utoc = any(s.endswith(".utoc") for s in lower_scripts)
+        if has_utoc:
+            warnings.append(
+                "Unreal Engine IoStore (.utoc/.ucas) + .pak detected; inspect encryption/Oodle flags with 'probe' "
+                "and deploy non-destructive *_P.utoc/*_P.ucas/*_P.pak patch mounts."
+            )
+        else:
+            warnings.append(
+                "Unreal Engine (.pak) detected; prefer non-destructive *_P.pak .locres patch mounts under Content/Paks/."
+            )
     else:
         warnings.append(
             "Engine could not be identified automatically; inspect directory contents and archives manually."
