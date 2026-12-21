@@ -35,9 +35,12 @@
 ## Instalasi & Menjalankan
 
 ```bash
+# Paket lengkap dengan seluruh fitur opsional (fontTools + Pillow + pyooz)
 pip install -e ".[all]"
 python -B loc.py --help
 ```
+
+Ekstra opsional terpisah: `.[fonts]` (`fontTools`), `.[images]` (`Pillow`), `.[unreal]` (`pyooz` untuk dekompresi Oodle UE4/UE5 saat ekstraksi — penerima `.mjkpatch` tidak butuh Oodle), dan `.[packager]` (`PyInstaller`).
 
 ## Alur Kerja Cepat
 
@@ -69,6 +72,7 @@ python -B loc.py uninstall my-game
 
 # 6. Ekspor patch portabel (.mjkpatch) & pasang lewat CLI atau GUI Installer
 python -B loc.py patch-export my-game --patch-version 1.0.0
+python -B loc.py patch-export my-game --mode overlay --patch-version 1.0.0  # Untuk Ren'Py tl/ atau Unreal *_P
 python -B loc.py patch-install my-game-id-1.0.0.mjkpatch --game-dir "C:\Games\MyGame"
 python -B -m gui.installer
 ```

@@ -189,7 +189,7 @@ Package your finished localization into a single portable `.mjkpatch` (ZIP) file
 # Export portable patch (default 'rebuild' mode ships translation data + base SHA-256 hashes only)
 python -B loc.py patch-export my-game --patch-version 1.0.0 --author "YourName"
 
-# Or export pre-built overlay files (e.g. Ren'Py tl/ or private Unity Mono managed DLLs)
+# Or export pre-built overlay files (e.g. Ren'Py tl/, Unreal *_P patch mounts, or private Unity Mono managed DLLs)
 python -B loc.py patch-export my-game --mode overlay --partial
 
 # Inspect, install, list, verify, or cleanly uninstall on another PC via CLI
@@ -423,7 +423,7 @@ At runtime, `engines.registry` automatically discovers and registers installed e
 python -B -m unittest discover -s tests -v
 ```
 
-All core and engine unit tests run against isolated in-memory or temporary fixtures with zero dependency on external game installations. Optional live-game verification tests remain skipped unless `LOC_TEST_UNITY_MONO_DIR` or `LOC_TEST_LUCASYSTEM_DIR` are explicitly exported.
+All core and engine unit tests run against isolated in-memory or temporary fixtures with zero dependency on external game installations. Optional live-game verification tests remain skipped unless `LOC_TEST_UNITY_MONO_DIR`, `LOC_TEST_LUCASYSTEM_DIR`, or `LOC_TEST_UNREAL_DIR` are explicitly exported.
 
 ---
 
